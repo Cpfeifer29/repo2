@@ -16,8 +16,9 @@ reference channels the user shows for mood.
 ### Format
 - 1920x1080, 30 fps, 2 to 3 minutes long (3600 to 5400 frames, title card included).
 - Thin black letterbox bars at the top and bottom.
-- No voiceover.
-- Everything is drawn in code in Remotion. No AI video, no stock footage.
+- An AI voiceover narrates the story.
+- Everything on screen is drawn in code in Remotion. No AI video, no stock
+  footage. The voice is the only AI-generated element.
 
 ### Look
 - Very dark backgrounds with a thin grey floor line.
@@ -27,6 +28,10 @@ reference channels the user shows for mood.
 - Props are simple flat shapes with thin, wobbly grey outlines.
 
 ### Character
+- He has no name. He is "you", the viewer. Narration, titles and on-screen text
+  speak in second person, present tense ("You haven't slept in three days.").
+  Titles take the form "POV: You ...". In this file "he" means the character
+  for production purposes only; on screen he is always "you".
 - One colour, a big round head and no neck.
 - Dot eyes, one line for each eyebrow and one line for the mouth.
 - Long noodle limbs, no fingers.
@@ -160,12 +165,27 @@ a small overshoot, and the mouth follows 2 to 3 frames later.
 ### Text
 - Load Comic Neue with `@remotion/google-fonts/ComicNeue`, weights 400 and 700,
   latin subset.
-- Narrator: 700 weight, 40 px, `#F4F4F2`, one line at a time. Fade in over 10
-  frames, hold, fade out over 10 frames.
+- Narrator lines are the voiceover's captions: the spoken words, split into
+  chunks of 8 words or fewer at natural pauses, each shown while it is spoken
+  (timed from word timestamps). 700 weight, 40 px, `#F4F4F2`, one line at a
+  time. Fade in over 10 frames, hold, fade out over 10 frames.
 - Shadow line: 700 weight, 48 px, accent colour with a soft accent glow, beside
   the shadow's head. Same fades. Same 8-word maximum.
 - The text components throw an error when a line has more than 8 words, so an
   over-long line can never reach a render.
+
+### Voice
+- Narrator: one AI voice for every film, so the channel has one recognisable
+  voice. Calm, close, low-to-mid pitch, speaking to "you."
+- Engine: not chosen yet (ElevenLabs or Kokoro). Once chosen, record the engine,
+  model and voice ID here and never change them between films.
+- The shadow's lines are spoken by a second, darker voice (lower, slower, close
+  to a whisper). Its red text is on screen exactly while it speaks.
+- The audio drives the timing: shots are cut to the narration, never the other
+  way round. Leave 0.3 to 0.8 s between narration lines. Calm shots may hold
+  with no narration.
+- The title card is not narrated.
+- The character never lip-syncs; nobody on screen is talking.
 
 ### Game feel
 - The visible item: chosen per film in the plan (for example a headband, a
@@ -206,24 +226,35 @@ a small overshoot, and the mouth follows 2 to 3 frames later.
 
 ## Part 3: How we make a film
 
-1. **Plan first, in `src/films/<slug>/PLAN.md`.** The one-word title, a
-   one-sentence story, the visible item, and the weakness curve (how the shadow
-   grows and shrinks). Then the shot list: each shot's frame range, type (calm,
-   montage, close-up, run), lights, expression, weakness value, narrator line
-   and shadow line. The shot frames plus the 360-frame title card must total
-   3600 to 5400. Get the user's approval on the plan before animating.
-2. **Build from the shared kit.** Reusable pieces live in `src/kit/`
+1. **Plan first, in `src/films/<slug>/PLAN.md`.** The "POV: You ..." title,
+   the one-word title card word, a one-sentence story, the visible item, the
+   weakness curve (how the shadow grows and shrinks), and the full narration
+   script with the shadow's lines marked. Then a rough shot list: each shot's
+   type (calm, montage, close-up, run), lights, expression and weakness value.
+   Get the user's approval on the plan before recording or animating.
+2. **Record the voice.** Generate the narrator and shadow audio into
+   `public/films/<slug>/`, with word-level timestamps saved next to each file.
+   Then set every shot's frame range from the audio. The shots plus the
+   360-frame title card must total 3600 to 5400 frames.
+3. **Build from the shared kit.** Reusable pieces live in `src/kit/`
    (Character, Shadow, Glow, Floor, WobblyShape, Letterbox, DayCounter,
    Narration, ShadowLine, RepCount, SpeedLines, Flash, CityScroll, PushIn,
    TitleCard) and the palette and sizes above live in `src/style/`. A film only
    adds its own scenes and props in `src/films/<slug>/`. If a film needs
    something the kit lacks, add it to the kit so later films can reuse it.
-3. **One composition per film,** registered in `src/Root.tsx` with the film's
+4. **One composition per film,** registered in `src/Root.tsx` with the film's
    slug as its id, at 1920x1080 and 30 fps.
-4. **Check frames as you go.** Render stills at key frames with
+5. **Check frames as you go.** Render stills at key frames with
    `npx remotion still` and look at them before moving on. Send the user
    stills or a short clip for anything they need to judge.
-5. **Render the full MP4 only when the user asks for it.**
+6. **Render the full MP4 only when the user asks for it.**
+
+### Content rules
+- Stories are fiction. Crime stories are about the choice and its cost, never
+  a how-to: no real techniques for defeating locks, alarms, cameras or police.
+- Nothing graphic. Violence happens off screen or as a flash and a cut.
+- Every film is written from scratch. Never reuse a script with the topic
+  swapped; YouTube demonetizes templated, repetitive channels.
 
 ### Remotion rules that keep renders correct
 - Before writing Remotion code, load the `remotion-best-practices` and
@@ -235,5 +266,5 @@ a small overshoot, and the mouth follows 2 to 3 frames later.
 - No `Math.random()`. Use `random(seed)` from `remotion` or seeded noise, so
   every render of a frame is identical.
 - Add `@remotion/*` packages with `npx remotion add <package>`.
-- Draw with SVG and plain HTML/CSS shapes. No image, video or stock files in
-  `public/`.
+- Draw with SVG and plain HTML/CSS shapes. The only media files in `public/`
+  are each film's generated voice tracks.
