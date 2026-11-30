@@ -128,11 +128,32 @@ recorded.
 - White line: "Every level paid more. And cost more."
 - Accent line: "Know when to stop."
 
+## Sound effects
+
+Channel sounds (reused in every film): counter pop on each LEVEL change, cash
+pop on every "+$" number, and the shadow's low sting whenever it appears or speaks.
+
+| Where | Sound |
+| --- | --- |
+| Intro | Bulb hum, a fridge, an envelope sliding onto the table |
+| Level 1 | Paper sliding across the counter, a nervous breath, the bag zipper |
+| Level 2 | Running footsteps, street light buzz passing by, distant sirens fading |
+| Level 3 | A quick door, cash and pop on each montage shot |
+| Level 4 | Footsteps stepping into the light, street light buzz |
+| Level 5 | Lamp hum, pencil scratches, a tick on each RUN count, a clock ticking at 3:00 AM |
+| Level 6 | **Tires screeching** as the truck brakes hard, an impact boom on the flash, TV news murmur |
+| Level 7 | The phone buzzing on the table, a slow heartbeat under the push-in, the buzz cutting to silence |
+| Level 8 | Footsteps walking away, twice |
+| Level 9 | The vault's deep mechanical clunk and long creak, an impact boom, bags thudding down |
+| Level 10 | Near silence and wind, then helicopter rotors rising and a hard spotlight *thoom* on the cut |
+| Title card | A soft key tap on each letter, a low swell under the accent line |
+
 ## Content check
 - No real methods: the note's contents are never shown, the vault opens
   off-screen, and the plan is abstract shapes.
 - No violence on screen. The truck job is a flash and a cut.
 
 ## Still open
-- Voice engine: ElevenLabs or Kokoro.
-- Music and sound effects: yes or no.
+- Voice engine: ElevenLabs or Kokoro. This also decides where the sound effects
+  come from (ElevenLabs sound effects, or synthesized in code).
+- Music: yes or no.
