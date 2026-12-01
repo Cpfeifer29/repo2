@@ -1,0 +1,14 @@
+# Secrets. Never commit these.
+.env
+*.env
+!.env.example
+firmware/**/secrets.h
+
+# Node
+node_modules/
+
+# ESP-IDF build output and machine-specific config
+firmware/**/build/
+firmware/**/managed_components/
+firmware/**/sdkconfig
+firmware/**/sdkconfig.old

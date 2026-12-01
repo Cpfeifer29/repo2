@@ -1,0 +1,17 @@
+{
+  "name": "desk-counter-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Reads today's Shopify orders and serves a small /stats JSON for the desk display.",
+  "type": "module",
+  "engines": {
+    "node": ">=20.6"
+  },
+  "scripts": {
+    "check": "node --env-file=.env scripts/check-shopify.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "luxon": "^3.5.0"
+  }
+}
