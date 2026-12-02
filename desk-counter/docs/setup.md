@@ -78,7 +78,7 @@ an install plus two `.env` changes, with no second app.
 6. **Install the app on the dev store:** app overview > Installs card > Install
    app > choose the dev store > Install. The screen lists `read_orders`; that
    is the store agreeing to what the app may read.
-7. **Copy the credentials:** Settings > Client ID and Client secret. Paste them
+7. **Copy the credentials:** app Overview > Credentials card. Use the copy buttons for the Client ID and Client secret, and paste them
    straight into `server/.env` (section 3). Nowhere else: not a chat, not an
    email, not a screenshot. Anyone with both can read your orders. If the secret
    ever leaks, rotate it in the same Settings page.
