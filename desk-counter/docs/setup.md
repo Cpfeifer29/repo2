@@ -9,6 +9,10 @@ and tested. Each step ends with a check, so you know it worked before moving on.
 
 - Check: `node -v` prints `v20.6` or higher. The `npm run check` script uses
   `--env-file`, which older versions do not have.
+- Windows PowerShell: if `npm -v` says "running scripts is disabled on this
+  system", run `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned`
+  once. If that is not allowed (a managed computer), type `npm.cmd` instead of
+  `npm` everywhere.
 
 **Git and GitHub.** This project currently lives in a `desk-counter/` folder
 of the `repo2` repository. That works, but a dedicated repository is cleaner
