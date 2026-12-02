@@ -38,37 +38,56 @@ once you start; the folder can move with its history.
 
 ## 2. Shopify: development store and app
 
-Everything here happens in the Dev Dashboard (dev.shopify.com).
+The rule that shapes every step: the client credentials grant only works when
+the app and the store are in the **same Dev Dashboard organization**. So open
+the Dev Dashboard from your real store. Then the app, the dev store and the
+real store all share one organization, and Week 4's switch to the real store is
+an install plus two `.env` changes, with no second app.
 
-1. **Create the dev store from Dev Dashboard > Dev stores.** Not from the Shopify
-   admin. The client credentials grant only works when the app and the store are
-   in the same organization, and a store created elsewhere is not.
-   - Check: the store is listed under Dev stores, and the org ID in the URL
-     (`dev.shopify.com/dashboard/<org-id>`) is the one you build the app in.
-2. **Create the app:** Apps > Create app > Start from Dev Dashboard. Name it.
-3. **Create a version** on the Versions page: add the `read_orders` scope. The
-   default App URL is fine because this app has no admin UI. Release it.
-4. **Request protected customer data access.** Orders count as protected
+1. **Open the Dev Dashboard from your real store's admin.** Click the store name
+   (top right) > View Dev Dashboard, or Settings > Apps > Develop apps (then
+   "Build apps in Dev Dashboard" if that button appears). If you are not the
+   store owner, the owner must give you the App developer role first.
+   - Check: the URL is `dev.shopify.com/dashboard/<org-id>`. Write the org ID
+     down; everything below must happen under it.
+2. **Create the dev store:** Stores > Create store > Dev. The name becomes its
+   `something.myshopify.com` address and **can never be changed**, so pick a
+   plain one such as `yourname-desk-test`. Any plan works for this. Tick
+   "Generate test data" if offered, so it has products to order.
+   - Check: the store appears in the Stores list of the same org.
+3. **Create the app:** Apps > Create app > Start from Dev Dashboard. Name it
+   (for example "Desk Counter"), then Create.
+4. **Create a version:** on the app's Versions page, add the scope `read_orders`.
+   Leave the App URL at its default; this app has no screen inside Shopify.
+   Click Release. A version is a snapshot of the app's settings; a store only
+   gets what a released version asks for.
+5. **Request protected customer data access.** Orders count as protected
    customer data even when you only read totals. Without this, the first order
    query fails with "This app is not approved to access the Order object".
    - Settings > Access requests > Protected customer data > Manage.
    - Select **Customer data** only. Do not request name, email, address, or phone:
-     the app does not read them, and asking for less is the right habit.
+     the app never reads them, and asking for less is the right habit.
    - Reason, for example: "Shows today's order count and revenue on a private
      desk display. No customer-identifying fields are read or stored."
-   - Fill in the data protection details and save. Apps installed only on dev
-     stores do not need review.
-   - If it asks for a distribution method first, choose the custom (not public)
-     option.
-5. **Install the app on the dev store:** app overview > Installs > Install app >
-   pick the dev store.
-6. **Copy the credentials** from Settings (Client ID and Client secret) into
-   `server/.env` (step 3 below). Do not paste the secret anywhere else.
+   - Complete the data protection details and save. For a custom app in your own
+     organization this level is available without a review.
+6. **Install the app on the dev store:** app overview > Installs card > Install
+   app > choose the dev store > Install. The screen lists `read_orders`; that
+   is the store agreeing to what the app may read.
+7. **Copy the credentials:** Settings > Client ID and Client secret. Paste them
+   straight into `server/.env` (section 3). Nowhere else: not a chat, not an
+   email, not a screenshot. Anyone with both can read your orders. If the secret
+   ever leaks, rotate it in the same Settings page.
 
-Later, when you switch to your real store, run step 2 again for that store. A
-store you own is not automatically in your Dev Dashboard organization. If it is
-not, create a second app in the organization that owns the store. The server
-code does not change, only the values in `.env`.
+**Test orders.** In the dev store's admin, enable the test payment gateway under
+Settings > Payments and place a few orders from the storefront (dev stores are
+password protected; the password is under Online Store > Preferences). Also
+create one from the admin (Orders > Create order). The check script prints how
+many test orders it skipped, so you can see which kind each one is.
+
+If you have no real store yet, create a free Partner account at dev.shopify.com
+instead and do steps 2-7 there. The Week 4 switch then needs a second app in the
+real store's organization; the code does not change, only `.env`.
 
 **Test orders.** In the dev store, enable the test payment gateway under Settings >
 Payments and place a few orders from the storefront. Also create one from the
@@ -104,6 +123,27 @@ npm run check
   fails, it prints "What to check" with the likely fix.
 - Place another test order, run it again, and confirm `orders` and `lastOrderAt`
   change.
+
+## 3b. Run the server locally
+
+Add a `DEVICE_KEY` to `.env` (section 5 has the command), then:
+
+```bash
+npm run dev
+```
+
+In a second terminal, ask it for the stats the way the board will. A browser
+cannot send the `X-Device-Key` header, which is why this uses `curl` (built into
+Windows 10+, macOS and Linux). Replace `YOUR_KEY` with the key from `.env`:
+
+```bash
+curl -i -H "X-Device-Key: YOUR_KEY" http://localhost:3000/stats
+```
+
+- Check: `200 OK` and your numbers. Without the header you get `401`. With
+  Shopify unreachable you get `503`, and the server's terminal says why.
+- Run it twice within 10 seconds: the second answer comes back instantly, from
+  the cache.
 
 ## 4. Hosting account
 

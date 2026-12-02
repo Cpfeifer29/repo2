@@ -8,25 +8,20 @@
 // It gets a token, reads the store's time zone, fetches today's orders, and
 // prints the exact JSON that GET /stats will return in step 2.
 
+import { loadConfig } from '../src/config.js';
 import { createShopifyClient } from '../src/shopify.js';
 import { fetchTodayStats } from '../src/stats.js';
 
-function requireEnv(name) {
-  const value = process.env[name]?.trim();
-  if (!value) {
-    console.error(`Missing ${name}. Copy .env.example to .env and fill it in.`);
-    process.exit(1);
-  }
-  return value;
+let config;
+try {
+  config = loadConfig(process.env, { needDeviceKey: false });
+} catch (err) {
+  console.error(`${err.message}\nCopy .env.example to .env and fill it in.`);
+  process.exit(1);
 }
 
-const client = createShopifyClient({
-  shop: requireEnv('SHOPIFY_SHOP'),
-  clientId: requireEnv('SHOPIFY_CLIENT_ID'),
-  clientSecret: requireEnv('SHOPIFY_CLIENT_SECRET'),
-  apiVersion: process.env.SHOPIFY_API_VERSION?.trim() || '2026-10',
-});
-const includeTestOrders = process.env.INCLUDE_TEST_ORDERS === 'true';
+const client = createShopifyClient(config);
+const { includeTestOrders } = config;
 
 try {
   console.log('1. Requesting an access token (client credentials grant)...');

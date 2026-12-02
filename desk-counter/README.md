@@ -19,9 +19,13 @@ file, and you can rotate that key on the server.
 
 | Path | What it is |
 |---|---|
+| `server/src/index.js` | Entry point: wires everything together, starts listening |
+| `server/src/app.js` | Routes: `GET /stats` (needs `X-Device-Key`), `GET /healthz` |
+| `server/src/cache.js` | 10-second cache that shares one in-flight fetch |
+| `server/src/config.js` | Reads and checks environment variables at startup |
 | `server/src/shopify.js` | Token (client credentials grant) + GraphQL client |
 | `server/src/stats.js` | "Today" window, order summary, money formatting |
-| `server/scripts/check-shopify.js` | Step 1 milestone: `npm run check` |
+| `server/scripts/check-shopify.js` | `npm run check`: one-shot Shopify test |
 | `server/test/` | `npm test`, no Shopify store needed |
 | `firmware/` | ESP-IDF project (from Day 1) |
 | `docs/setup.md` | Do this now, before the board arrives |
@@ -128,5 +132,11 @@ pairing). None of that changes the firmware if the board only ever knows
 
 - [ ] **Now (until Dec 18):** `docs/setup.md`
 - [ ] **Day 1 (board arrives):** `docs/day1-hardware.md`
-- [ ] **Week 1:** server step 2: Express, `GET /stats`, device key, cache, deploy
-- [ ] **Week 2+:** (rest of plan to be added)
+- [ ] **Week 1, server:** token refresh, `/stats`, device key, cache (written and
+      tested), run against the dev store, deploy
+- [ ] **Week 2, firmware:** Wi-Fi, SNTP, polling, LVGL dashboard
+- [ ] **Week 3:** chime and sound switch
+- [ ] **Week 4:** reliability, 3-day soak test, switch to the real store
+
+Phase 2 (selling to other merchants) is deliberately out of scope until v1 has
+survived its soak test.
