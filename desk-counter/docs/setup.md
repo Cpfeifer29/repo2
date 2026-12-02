@@ -133,12 +133,17 @@ npm run dev
 ```
 
 In a second terminal, ask it for the stats the way the board will. A browser
-cannot send the `X-Device-Key` header, which is why this uses `curl` (built into
-Windows 10+, macOS and Linux). Replace `YOUR_KEY` with the key from `.env`:
+cannot send the `X-Device-Key` header, which is why this uses curl (built into
+Windows 10+, macOS and Linux). Replace `YOUR_KEY` with the key from `.env`.
 
-```bash
-curl -i -H "X-Device-Key: YOUR_KEY" http://localhost:3000/stats
+In Windows PowerShell, type `curl.exe`, not `curl`: there, plain `curl` is a
+nickname for a different PowerShell command that rejects these options.
+
+```powershell
+curl.exe -i -H "X-Device-Key: YOUR_KEY" http://localhost:3000/stats
 ```
+
+On macOS or Linux, the same command with `curl` instead of `curl.exe`.
 
 - Check: `200 OK` and your numbers. Without the header you get `401`. With
   Shopify unreachable you get `503`, and the server's terminal says why.
