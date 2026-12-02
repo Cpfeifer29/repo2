@@ -138,5 +138,18 @@ pairing). None of that changes the firmware if the board only ever knows
 - [ ] **Week 3:** chime and sound switch
 - [ ] **Week 4:** reliability, 3-day soak test, switch to the real store
 
+After v1 (ideas, not scheduled):
+
+- **Sales history on screen:** yesterday, this week, this month, "vs. yesterday
+  at this time", a 7-day mini chart. `read_orders` already reaches the last
+  60 days, so these need no new permission. Older data (year over year,
+  all-time) needs `read_all_orders`. Our app lives in a merchant organization,
+  so Shopify does not have to approve it: add the scope in a new app version,
+  release, and approve it on the store. Past days barely change, so compute
+  them hourly and cache them; only "today" needs the 10-second refresh.
+  ShopifyQL (`shopifyqlQuery`) could return daily totals directly, but it
+  needs `read_reports` plus access to customer names, emails and addresses,
+  which this app otherwise never needs. Prefer summing orders ourselves.
+
 Phase 2 (selling to other merchants) is deliberately out of scope until v1 has
 survived its soak test.
