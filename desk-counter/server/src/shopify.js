@@ -9,6 +9,9 @@
 
 const REFRESH_EARLY_MS = 5 * 60 * 1000; // renew 5 minutes before expiry
 const REQUEST_TIMEOUT_MS = 10_000;
+const MAX_THROTTLE_RETRIES = 5;
+
+const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class ShopifyError extends Error {
   constructor(message, hint) {
@@ -18,7 +21,7 @@ export class ShopifyError extends Error {
   }
 }
 
-export function createShopifyClient({ shop, clientId, clientSecret, apiVersion }) {
+export function createShopifyClient({ shop, clientId, clientSecret, apiVersion, sleep = defaultSleep }) {
   const baseUrl = `https://${shop}.myshopify.com`;
 
   let token = null;
@@ -72,7 +75,7 @@ export function createShopifyClient({ shop, clientId, clientSecret, apiVersion }
     return token;
   }
 
-  async function graphql(query, variables = {}, { retried = false } = {}) {
+  async function graphql(query, variables = {}, { retried = false, attempt = 0 } = {}) {
     const res = await fetch(`${baseUrl}/admin/api/${apiVersion}/graphql.json`, {
       method: 'POST',
       headers: {
@@ -87,7 +90,7 @@ export function createShopifyClient({ shop, clientId, clientSecret, apiVersion }
     // Throw the cached token away and try exactly once more.
     if (res.status === 401 && !retried) {
       token = null;
-      return graphql(query, variables, { retried: true });
+      return graphql(query, variables, { retried: true, attempt });
     }
 
     const text = await res.text();
@@ -95,8 +98,16 @@ export function createShopifyClient({ shop, clientId, clientSecret, apiVersion }
       throw new ShopifyError(`GraphQL HTTP ${res.status}: ${text.slice(0, 300)}`, hintFor(text, res.status));
     }
 
-    const { data, errors } = JSON.parse(text);
+    const { data, errors, extensions } = JSON.parse(text);
     if (errors?.length) {
+      // Shopify limits how much querying an app can do per second. Over the
+      // limit, it answers THROTTLED and says how fast the allowance refills,
+      // so wait that long and try again instead of failing.
+      const throttled = errors.some((e) => e.extensions?.code === 'THROTTLED');
+      if (throttled && attempt < MAX_THROTTLE_RETRIES) {
+        await sleep(throttleDelayMs(extensions));
+        return graphql(query, variables, { retried, attempt: attempt + 1 });
+      }
       const message = errors.map((e) => e.message).join('; ');
       throw new ShopifyError(`GraphQL error: ${message}`, hintFor(message));
     }
@@ -108,6 +119,16 @@ export function createShopifyClient({ shop, clientId, clientSecret, apiVersion }
     getToken,
     tokenInfo: () => ({ scopes: grantedScopes, expiresAt }),
   };
+}
+
+// How long to wait after THROTTLED: the points this query needs, minus the
+// points available now, divided by how many points come back per second.
+function throttleDelayMs(extensions) {
+  const cost = extensions?.cost;
+  const status = cost?.throttleStatus;
+  const needed = (cost?.requestedQueryCost ?? 100) - (status?.currentlyAvailable ?? 0);
+  const perSecond = status?.restoreRate || 50;
+  return Math.max(1000, Math.ceil((needed / perSecond) * 1000));
 }
 
 // Turns Shopify's error text into "here is what to check". These are the

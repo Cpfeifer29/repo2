@@ -29,6 +29,12 @@ test('rejects a short, guessable device key', () => {
   assert.throws(() => loadConfig({ ...GOOD, DEVICE_KEY: 'password123' }), /too short/);
 });
 
+test('weeks start on Sunday unless WEEK_START says otherwise', () => {
+  assert.equal(loadConfig(GOOD).weekStart, 'sunday');
+  assert.equal(loadConfig({ ...GOOD, WEEK_START: 'Monday' }).weekStart, 'monday');
+  assert.throws(() => loadConfig({ ...GOOD, WEEK_START: 'friday' }), /WEEK_START/);
+});
+
 test('the check script does not need a device key', () => {
   const { DEVICE_KEY, ...rest } = GOOD;
   assert.doesNotThrow(() => loadConfig(rest, { needDeviceKey: false }));

@@ -1,11 +1,14 @@
-// Turns "today's orders" into the small JSON the board displays.
+// Turns Shopify orders into the numbers the board displays.
 //
-// The file is split on purpose: todayWindow, summarizeOrders and formatMoney
-// are pure functions (no network, no clock unless you pass one in), so they
-// can be tested without a Shopify store. fetchTodayStats is the only part
-// that talks to Shopify.
+// The pure parts (todayWindow, summarizeOrders, bucketByDay) need no network
+// and are tested directly. The fetch* functions are the only ones that talk
+// to Shopify.
 
 import { DateTime } from 'luxon';
+import { toMilli, formatMoney } from './money.js';
+import { periodStarts, localDayStartUtc } from './periods.js';
+
+export { toMilli, formatMoney }; // older imports keep working
 
 // "Today" in the store's time zone, as the UTC instant Shopify's search wants.
 // Never use new Date().setHours(0): that uses the SERVER's time zone, and
@@ -19,21 +22,17 @@ export function todayWindow(timeZone, now = DateTime.now()) {
   };
 }
 
-// Shopify sends money as decimal strings ("16.2", "1240.50"). Adding them as
-// JavaScript numbers drifts (0.1 + 0.2 = 0.30000000000000004), so we add whole
-// thousandths instead. Three decimals covers every currency Shopify supports.
-export function toMilli(amount) {
-  const negative = amount.startsWith('-');
-  const [whole, frac = ''] = amount.replace('-', '').split('.');
-  const milli = Number(whole) * 1000 + Number(frac.padEnd(3, '0').slice(0, 3));
-  return negative ? -milli : milli;
+// The one rule for which orders count, used by every period:
+//   - test orders count only when INCLUDE_TEST_ORDERS=true
+//   - cancelled orders never count
+// Revenue uses each order's current total (after edits and refunds). This will
+// NOT exactly match Shopify Analytics "Total sales", which uses its own formula.
+export function classifyOrder(order, includeTestOrders) {
+  if (order.test && !includeTestOrders) return 'test';
+  if (order.cancelledAt) return 'cancelled';
+  return 'counted';
 }
 
-// The metric, defined explicitly:
-//   orders  = orders created today, not cancelled (and not test orders unless asked)
-//   revenue = sum of their current totals (after edits and refunds), in shop currency
-// This will NOT exactly match Shopify Analytics "Total sales", which uses a
-// different formula. Compare against the Orders list instead.
 export function summarizeOrders(orders, { includeTestOrders = false } = {}) {
   let count = 0;
   let revenueMilli = 0;
@@ -42,11 +41,12 @@ export function summarizeOrders(orders, { includeTestOrders = false } = {}) {
   let skippedCancelled = 0;
 
   for (const order of orders) {
-    if (order.test && !includeTestOrders) {
+    const kind = classifyOrder(order, includeTestOrders);
+    if (kind === 'test') {
       skippedTest++;
       continue;
     }
-    if (order.cancelledAt) {
+    if (kind === 'cancelled') {
       skippedCancelled++;
       continue;
     }
@@ -65,14 +65,32 @@ export function summarizeOrders(orders, { includeTestOrders = false } = {}) {
   };
 }
 
-// Let the server do currency formatting: Intl knows that JPY has no decimals
-// and where every currency puts its symbol. Doing this in C on the board would
-// be a lot of code for no benefit.
-export function formatMoney(milli, currency, locale = 'en-US') {
-  const formatter = new Intl.NumberFormat(locale, { style: 'currency', currency });
-  const digits = formatter.resolvedOptions().maximumFractionDigits;
-  const value = milli / 1000;
-  return { amount: value.toFixed(digits), display: formatter.format(value) };
+// Groups orders by the store-local day they were placed on:
+//   { "2026-12-02": { orders: 3, revenueMilli: 84850 }, ... }
+// An order at 04:30 UTC on Dec 3 is 23:30 on Dec 2 in New York, so it belongs
+// to Dec 2. That's why the time zone matters here too.
+export function bucketByDay(orders, timeZone, { includeTestOrders = false } = {}) {
+  const buckets = {};
+  let skippedTest = 0;
+  let skippedCancelled = 0;
+
+  for (const order of orders) {
+    const kind = classifyOrder(order, includeTestOrders);
+    if (kind === 'test') {
+      skippedTest++;
+      continue;
+    }
+    if (kind === 'cancelled') {
+      skippedCancelled++;
+      continue;
+    }
+    const day = DateTime.fromISO(order.createdAt, { zone: 'utc' }).setZone(timeZone).toISODate();
+    buckets[day] ??= { orders: 0, revenueMilli: 0 };
+    buckets[day].orders++;
+    buckets[day].revenueMilli += toMilli(order.currentTotalPriceSet.shopMoney.amount);
+  }
+
+  return { buckets, skippedTest, skippedCancelled };
 }
 
 const SHOP_QUERY = `#graphql
@@ -83,7 +101,7 @@ const SHOP_QUERY = `#graphql
 // Only the fields we need. No customer names, emails or addresses: the less
 // customer data the app touches, the simpler the data-protection story.
 const ORDERS_QUERY = `#graphql
-  query TodayOrders($query: String!, $after: String) {
+  query Orders($query: String!, $after: String) {
     orders(first: 100, after: $after, query: $query, sortKey: CREATED_AT) {
       nodes {
         id
@@ -96,28 +114,39 @@ const ORDERS_QUERY = `#graphql
     }
   }`;
 
-export async function fetchTodayStats(client, { includeTestOrders = false } = {}) {
+export async function fetchShop(client) {
   const { shop } = await client.graphql(SHOP_QUERY);
-  const window = todayWindow(shop.ianaTimezone);
+  return shop;
+}
 
-  // Shopify returns at most 100 orders per page here, so follow the cursor
-  // until there are no more pages.
+// Every order created in [fromUtc, toUtc). Shopify returns at most 100 per
+// page, so follow the cursor until there are no more pages.
+export async function fetchOrdersCreated(client, { fromUtc, toUtc }) {
+  const query = `created_at:>='${fromUtc}'` + (toUtc ? ` created_at:<'${toUtc}'` : '');
   const orders = [];
   let after = null;
   do {
-    const data = await client.graphql(ORDERS_QUERY, {
-      query: `created_at:>='${window.startUtc}'`,
-      after,
-    });
+    const data = await client.graphql(ORDERS_QUERY, { query, after });
     orders.push(...data.orders.nodes);
     after = data.orders.pageInfo.hasNextPage ? data.orders.pageInfo.endCursor : null;
   } while (after);
+  return orders;
+}
+
+// Today's live numbers: the top-level fields of GET /stats.
+export async function fetchTodayStats(client, { includeTestOrders = false, shop } = {}) {
+  shop ??= await fetchShop(client);
+  const window = todayWindow(shop.ianaTimezone);
+  const orders = await fetchOrdersCreated(client, { fromUtc: window.startUtc });
 
   const summary = summarizeOrders(orders, { includeTestOrders });
   const money = formatMoney(summary.revenueMilli, shop.currencyCode);
 
   return {
-    // Exactly what GET /stats will send to the board.
+    shop,
+    // What the periods calculation adds today's numbers from.
+    summary: { orders: summary.orders, revenueMilli: summary.revenueMilli },
+    // Exactly the top-level fields GET /stats sends to the board.
     stats: {
       day: window.day,
       timezone: shop.ianaTimezone,
@@ -138,4 +167,24 @@ export async function fetchTodayStats(client, { includeTestOrders = false } = {}
       skippedCancelled: summary.skippedCancelled,
     },
   };
+}
+
+// Per-day totals for every past day the periods need: from the earliest
+// period start (usually January 1) up to, but not including, today.
+export async function fetchHistory(client, { shop, day, weekStart = 'sunday', includeTestOrders = false }) {
+  const timeZone = shop.ianaTimezone;
+  const starts = periodStarts(day, weekStart);
+  const fromUtc = localDayStartUtc(starts.earliest, timeZone);
+  const toUtc = localDayStartUtc(day, timeZone);
+
+  const orders = await fetchOrdersCreated(client, { fromUtc, toUtc });
+  const { buckets, skippedTest, skippedCancelled } = bucketByDay(orders, timeZone, { includeTestOrders });
+
+  // read_orders only reaches the last 60 days. Older orders are silently
+  // missing unless the app also has read_all_orders.
+  const scopes = (client.tokenInfo?.().scopes ?? '').split(',').map((s) => s.trim());
+  const reachesPast60Days = Date.parse(fromUtc) < Date.now() - 60 * 24 * 60 * 60 * 1000;
+  const olderOrdersHidden = reachesPast60Days && !scopes.includes('read_all_orders');
+
+  return { day, from: starts.earliest, buckets, ordersFetched: orders.length, skippedTest, skippedCancelled, olderOrdersHidden };
 }

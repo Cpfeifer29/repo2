@@ -1,16 +1,15 @@
-// Step 1 milestone: prove the Shopify half works before writing the web server.
+// One-shot check of the whole Shopify side, without starting the server.
 //
 //   cd desk-counter/server
-//   cp .env.example .env      (then fill it in)
-//   npm install
-//   npm run check
+//   npm run check            (reads server/.env)
 //
-// It gets a token, reads the store's time zone, fetches today's orders, and
-// prints the exact JSON that GET /stats will return in step 2.
+// It gets a token, reads the store's time zone, fetches today's orders and the
+// past days for the periods, and prints the exact JSON GET /stats returns.
 
 import { loadConfig } from '../src/config.js';
 import { createShopifyClient } from '../src/shopify.js';
-import { fetchTodayStats } from '../src/stats.js';
+import { fetchShop, fetchTodayStats, fetchHistory } from '../src/stats.js';
+import { buildPeriods, PERIOD_NAMES } from '../src/periods.js';
 
 let config;
 try {
@@ -21,7 +20,7 @@ try {
 }
 
 const client = createShopifyClient(config);
-const { includeTestOrders } = config;
+const { includeTestOrders, weekStart } = config;
 
 try {
   console.log('1. Requesting an access token (client credentials grant)...');
@@ -33,17 +32,37 @@ try {
     console.warn('   WARNING: read_orders is not in the granted scopes; the order query will fail.');
   }
 
-  console.log('2. Fetching today\'s orders...');
-  const { stats, diagnostics: d } = await fetchTodayStats(client, { includeTestOrders });
-  console.log(`   Store:       ${d.shopName} (${stats.timezone}, ${stats.currency})`);
-  console.log(`   Day starts:  ${stats.day} 00:00 local = ${d.startUtc}`);
+  console.log("2. Fetching today's orders...");
+  const shop = await fetchShop(client);
+  const today = await fetchTodayStats(client, { includeTestOrders, shop });
+  const d = today.diagnostics;
+  console.log(`   Store:       ${d.shopName} (${today.stats.timezone}, ${today.stats.currency})`);
+  console.log(`   Day starts:  ${today.stats.day} 00:00 local = ${d.startUtc}`);
   console.log(`   Fetched:     ${d.ordersFetched} order(s); skipped ${d.skippedTest} test, ${d.skippedCancelled} cancelled`);
   if (d.skippedTest > 0 && !includeTestOrders) {
     console.log('   (Dev store orders are test orders. Set INCLUDE_TEST_ORDERS=true in .env to count them.)');
   }
 
-  console.log('\n3. This is what GET /stats will return:');
-  console.log(JSON.stringify(stats, null, 2));
+  console.log(`3. Fetching past days for the periods (weeks start ${weekStart})...`);
+  const past = await fetchHistory(client, { shop, day: today.stats.day, weekStart, includeTestOrders });
+  console.log(`   Fetched:     ${past.ordersFetched} order(s) from ${past.from} to yesterday; ` +
+    `skipped ${past.skippedTest} test, ${past.skippedCancelled} cancelled`);
+  if (past.olderOrdersHidden) {
+    console.warn('   WARNING: the app lacks read_all_orders, so orders older than 60 days are missing\n' +
+      '   and the year total may be too low. Add the scope in a new app version (docs/deploy.md).');
+  }
+
+  const periods = buildPeriods({
+    day: today.stats.day, today: today.summary, buckets: past.buckets, weekStart, currency: today.stats.currency,
+  });
+  console.log('');
+  for (const name of PERIOD_NAMES) {
+    const p = periods[name];
+    console.log(`   ${name.padEnd(10)} ${String(p.orders).padStart(5)} orders   ${p.revenueDisplay}`);
+  }
+
+  console.log('\n4. This is what GET /stats will return:');
+  console.log(JSON.stringify({ ...today.stats, periods, periodsUpdatedAt: new Date().toISOString() }, null, 2));
 } catch (err) {
   console.error(`\nFAILED: ${err.message}`);
   if (err.cause) console.error(`Cause: ${err.cause.message ?? err.cause}`);

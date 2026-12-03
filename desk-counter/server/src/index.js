@@ -5,8 +5,7 @@
 
 import { loadConfig } from './config.js';
 import { createShopifyClient } from './shopify.js';
-import { fetchTodayStats } from './stats.js';
-import { createCache } from './cache.js';
+import { createStatsService } from './service.js';
 import { createApp } from './app.js';
 
 let config;
@@ -17,21 +16,12 @@ try {
   process.exit(1);
 }
 
-const shopify = createShopifyClient(config);
-
-// Log a line only when the numbers change, not on every refresh (that would be
-// about 8,600 lines a day of "nothing happened").
-let lastSummary = '';
-const getStats = createCache(async () => {
-  const started = Date.now();
-  const { stats } = await fetchTodayStats(shopify, { includeTestOrders: config.includeTestOrders });
-  const summary = `${stats.day}: ${stats.orders} orders, ${stats.revenueDisplay}`;
-  if (summary !== lastSummary) {
-    console.log(`[stats] ${summary} (fetched in ${Date.now() - started} ms)`);
-    lastSummary = summary;
-  }
-  return stats;
-}, config.cacheMs);
+const { getStats } = createStatsService({
+  shopify: createShopifyClient(config),
+  includeTestOrders: config.includeTestOrders,
+  weekStart: config.weekStart,
+  cacheMs: config.cacheMs,
+});
 
 const app = createApp({ getStats, deviceKey: config.deviceKey });
 
@@ -41,7 +31,7 @@ const server = app.listen(config.port, (err) => {
     process.exit(1);
   }
   console.log(`Listening on port ${config.port} for shop ${config.shop}` +
-    (config.includeTestOrders ? ' (counting test orders)' : ''));
+    (config.includeTestOrders ? ' (counting test orders)' : '') + `, weeks start ${config.weekStart}`);
 });
 
 // Hosts send SIGTERM before replacing the server during a deploy. Finish the

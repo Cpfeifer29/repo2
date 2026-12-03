@@ -23,8 +23,12 @@ file, and you can rotate that key on the server.
 | `server/src/app.js` | Routes: `GET /stats` (needs `X-Device-Key`), `GET /healthz` |
 | `server/src/cache.js` | 10-second cache that shares one in-flight fetch |
 | `server/src/config.js` | Reads and checks environment variables at startup |
-| `server/src/shopify.js` | Token (client credentials grant) + GraphQL client |
-| `server/src/stats.js` | "Today" window, order summary, money formatting |
+| `server/src/shopify.js` | Token (client credentials grant) + GraphQL client, with rate-limit retries |
+| `server/src/stats.js` | Which orders count, today's summary, per-day totals, the Shopify queries |
+| `server/src/periods.js` | Calendar math for yesterday/week/month/year and adding them up |
+| `server/src/history.js` | Keeps past days in memory, refreshed in the background every 15 minutes |
+| `server/src/service.js` | Builds the full `/stats` answer from today + history |
+| `server/src/money.js` | Exact money adding and currency formatting |
 | `server/scripts/check-shopify.js` | `npm run check`: one-shot Shopify test |
 | `server/test/` | `npm test`, no Shopify store needed |
 | `firmware/` | ESP-IDF project (from Day 1) |
@@ -47,7 +51,15 @@ to change carefully.
   "orders": 18,
   "lastOrderId": "gid://shopify/Order/123",
   "lastOrderAt": 1797621247,
-  "updatedAt": "2026-12-18T19:14:12.000Z"
+  "updatedAt": "2026-12-18T19:14:12.000Z",
+  "periods": {
+    "today":     { "orders": 18,   "revenue": "1240.50",   "revenueDisplay": "$1,240.50" },
+    "yesterday": { "orders": 22,   "revenue": "1530.00",   "revenueDisplay": "$1,530.00" },
+    "week":      { "orders": 95,   "revenue": "6620.75",   "revenueDisplay": "$6,620.75" },
+    "month":     { "orders": 301,  "revenue": "20915.10",  "revenueDisplay": "$20,915.10" },
+    "year":      { "orders": 4120, "revenue": "288040.00", "revenueDisplay": "$288,040.00" }
+  },
+  "periodsUpdatedAt": "2026-12-18T19:05:00.000Z"
 }
 ```
 
@@ -59,6 +71,8 @@ to change carefully.
 | `orders` | Orders created today, excluding cancelled (and test orders in production). |
 | `lastOrderAt` | Epoch seconds of the newest counted order, or `null`. Drives the chime. |
 | `updatedAt` | When the server fetched from Shopify. Debugging only; see "Updated Xs ago" below. |
+| `periods` | Today, yesterday, and this week, month and year **so far** (weeks start Sunday; `WEEK_START=monday` changes that). `null` for a few seconds after a restart or midnight, while past days load. |
+| `periodsUpdatedAt` | When past days were last fetched. They refresh every 15 minutes; `today` inside `periods` is always live. |
 
 If Shopify is unreachable, `/stats` will return HTTP 503 rather than old data
 that looks fresh. The board keeps showing its last numbers.
@@ -141,16 +155,13 @@ pairing). None of that changes the firmware if the board only ever knows
 
 After v1 (ideas, not scheduled):
 
-- **Sales history on screen:** yesterday, this week, this month, "vs. yesterday
-  at this time", a 7-day mini chart. `read_orders` already reaches the last
-  60 days, so these need no new permission. Older data (year over year,
-  all-time) needs `read_all_orders`. Our app lives in a merchant organization,
-  so Shopify does not have to approve it: add the scope in a new app version,
-  release, and approve it on the store. Past days barely change, so compute
-  them hourly and cache them; only "today" needs the 10-second refresh.
-  ShopifyQL (`shopifyqlQuery`) could return daily totals directly, but it
-  needs `read_reports` plus access to customer names, emails and addresses,
-  which this app otherwise never needs. Prefer summing orders ourselves.
+- **Sales periods (server done, Dec 3):** `/stats` now returns today, yesterday,
+  week, month and year. Still to do: the on-screen design (Week 2), for example
+  tap to switch period. The year needs `read_all_orders` once the store has
+  orders older than 60 days; see `docs/deploy.md`. We add orders up ourselves
+  rather than using ShopifyQL, because ShopifyQL needs access to customer
+  names, emails and addresses, which this app never otherwise touches.
+- **More history ideas:** "vs. yesterday at this time", a 7-day mini chart.
 
 Phase 2 (selling to other merchants) is deliberately out of scope until v1 has
 survived its soak test.
