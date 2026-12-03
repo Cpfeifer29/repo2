@@ -30,6 +30,7 @@ file, and you can rotate that key on the server.
 | `firmware/` | ESP-IDF project (from Day 1) |
 | `docs/setup.md` | Do this now, before the board arrives |
 | `docs/day1-hardware.md` | Do this the day the board arrives |
+| `docs/deploy.md` | How the server is hosted on Render, and how to test and rotate keys |
 
 ## The /stats contract
 
@@ -132,8 +133,8 @@ pairing). None of that changes the firmware if the board only ever knows
 
 - [ ] **Now (until Dec 18):** `docs/setup.md`
 - [ ] **Day 1 (board arrives):** `docs/day1-hardware.md`
-- [ ] **Week 1, server:** token refresh, `/stats`, device key, cache (written and
-      tested), run against the dev store, deploy
+- [x] **Week 1, server:** token refresh, `/stats`, device key, cache; tested
+      against the dev store; deployed on Render (`docs/deploy.md`)
 - [ ] **Week 2, firmware:** Wi-Fi, SNTP, polling, LVGL dashboard
 - [ ] **Week 3:** chime and sound switch
 - [ ] **Week 4:** reliability, 3-day soak test, switch to the real store
