@@ -189,7 +189,9 @@ firmware's gitignored `secrets.h`.
 
 ## 6. Decide the screen orientation
 
-The panel is natively portrait (720x1280). Landscape works, but the whole frame
-has to be rotated in software or with the ESP32-P4's PPA hardware block. That
-is extra work and memory. Portrait costs nothing. Decide before designing the
-UI and the case, because both depend on it.
+**Decided (Dec 4): landscape, 1280x720.** The panel is natively portrait
+(720x1280), so the firmware rotates the frame (LVGL with the ESP32-P4's PPA
+hardware block). Chosen because a dollar amount is wide: landscape gives about
+1.75 times more width for the revenue number, sits more stably on a desk, and
+fits full-word period buttons in one row. Fallback if rotation causes trouble:
+portrait, which needs no server changes.

@@ -117,6 +117,12 @@ of today's non-cancelled orders". Check it against the Orders list.
 poll), plus a few seconds for Shopify's search index. That is fine for v1. For
 near-instant chimes later, subscribe the server to the `orders/create` webhook.
 
+**Screen: landscape, 1280x720.** Layout plan: period name and Wi-Fi icon on top,
+the revenue number as large as the width allows, order count under it, a row of
+Today / Yesterday / Week / Month / Year buttons, and "updated Xs ago" at the
+bottom. The panel is natively portrait, so the firmware rotates it; portrait is
+the fallback.
+
 **Big digits need a custom font.** LVGL's built-in fonts stop at 48 px. Generate
 one at 160-200 px with the LVGL font converter containing only the glyphs you
 need (`0-9 $ , .` plus your currency symbol). The font is a bitmap, so a glyph
