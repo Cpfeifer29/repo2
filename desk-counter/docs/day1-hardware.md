@@ -4,6 +4,20 @@ Goal: prove each piece of hardware works on its own, using known-good example
 code, before any of your own code runs on it. If your app misbehaves later,
 you will know it is not the board.
 
+## Board facts (from Waveshare's docs)
+
+| What | Value |
+|---|---|
+| Chip | ESP32-P4NRW32X, 32 MB PSRAM in the package, 32 MB NOR flash |
+| Flashing port | The USB-C marked **USB TO UART** (the other USB-C is USB OTG) |
+| Buttons | POWER (short press on, hold 2 s off), BOOT, RESET |
+| Audio | ES8311 codec + NS4150B amplifier. I2S: MCLK GPIO13, SCLK GPIO12, ASDOUT GPIO11, LRCK GPIO10, DSDIN GPIO9. **Amplifier enable: GPIO53, active high.** |
+| Speaker | GH 1.25 2-pin locking connector, 8 Ω 2 W |
+| I2C | SCL GPIO8, SDA GPIO7 (external pull-ups fitted) |
+| Wi-Fi | ESP32-C6 over SDIO, 2.4 GHz only. Components: `espressif/esp_wifi_remote==0.14.*`, `espressif/esp_hosted==1.4.*` |
+| Examples | github.com/waveshareteam/ESP32-P4-WIFI6-Touch-LCD-5: `02_HelloWorld`, `04_wifistation`, `06_I2SCodec`, `07_Displaycolorbar`, `08_lvgl_demo_v9` and more |
+| Case design | Mechanical drawings in the same repository, `hardware/mechanical` |
+
 Work in this order. Each step depends on the one before it.
 
 1. **Power it on as shipped.** If the factory demo shows up and responds to
@@ -26,9 +40,10 @@ Work in this order. Each step depends on the one before it.
 3. **Display and touch: Waveshare's LVGL example.** Check that touch lands where
    your finger is, colours are right, and there is no tearing or flicker.
 
-4. **Audio: Waveshare's ES8311 example.** Silence is almost always one of three
-   things: the amplifier enable (PA) pin not driven, volume at 0, or the speaker
-   not seated in its connector.
+4. **Audio: Waveshare's `06_I2SCodec` example.** Silence is almost always one of
+   three things: the amplifier enable pin (GPIO53) not driven high, volume at 0
+   (set it in menuconfig under Example), or the speaker not seated in its
+   connector.
 
 5. **Wi-Fi: the station example through the ESP32-C6.** The P4 has no radio.
    Wi-Fi goes over SDIO to the C6, which runs Espressif's esp-hosted firmware

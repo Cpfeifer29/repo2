@@ -18,13 +18,25 @@ and tested. Each step ends with a check, so you know it worked before moving on.
 of the `repo2` repository. That works, but a dedicated repository is cleaner
 once you start; the folder can move with its history.
 
-**VS Code + ESP-IDF extension.** The part people get wrong is the version:
+**ESP-IDF + VS Code.** Waveshare's guide for this board
+(docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-5/ESP-IDF) recommends ESP-IDF
+V5.3.1 or later, shows V5.5.2 in its screenshots, and says to pick the version
+that matches the board's examples. Use the newest **v5.5.x**, not "latest":
+ESP-IDF 6.x is a new major version that the board's examples may not support yet.
 
-- Install the ESP-IDF version Waveshare's examples for *this* board were built
-  with, not simply "latest". Their docs for the sister boards say v5.3.1 or
-  newer, and some individual demos pin their own version. Find the version in
-  the example's README or on the board's docs page, and use the extension's
-  advanced setup to install exactly that one.
+1. Download the ESP-IDF Installation Manager (EIM) from dl.espressif.com/dl/eim/.
+   On the **Offline Installer** tab choose **Windows** and the v5.5.x version.
+   Two files download: the offline package (`.zst`) and `eim-gui-windows-x64.exe`.
+   Keep them in the same folder.
+2. Run `eim-gui-windows-x64.exe` > **Install from archive** > keep the default
+   path (no spaces) > **Start installation**. It takes a while.
+3. At the end: **Finish installation** > **Install driver** (the USB driver for
+   the board).
+4. Install VS Code (code.visualstudio.com). Tick *Add "Open with Code" action to
+   Windows Explorer file context menu* during setup.
+5. In VS Code: Extensions (Ctrl+Shift+X) > search **ESP-IDF** > Install. Version
+   2.0 and later finds the EIM install by itself.
+6. Check it: Command Palette (F1) > **ESP-IDF: Doctor Command**.
 - Check 1: open the `get-started/hello_world` example, set the target to
   `esp32p4`, and build. From the ESP-IDF terminal:
 
@@ -36,9 +48,11 @@ once you start; the folder can move with its history.
   idf.py build
   ```
 
-- Check 2: download Waveshare's examples for the ESP32-P4-WIFI6-Touch-LCD-5 and
-  build the LVGL demo. A build does not need the board. Fixing toolchain or
-  component errors now is much cheaper than on Day 1.
+- Check 2: download Waveshare's examples for this board
+  (github.com/waveshareteam/ESP32-P4-WIFI6-Touch-LCD-5, green **Code** button >
+  **Download ZIP**) and build `08_lvgl_demo_v9` with target `esp32p4`. A build
+  does not need the board. Fixing toolchain or component errors now is much
+  cheaper than on Day 1.
 
 ## 2. Shopify: development store and app
 
