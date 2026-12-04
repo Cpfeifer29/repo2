@@ -34,8 +34,16 @@ Work in this order. Each step depends on the one before it.
 
    Write down the chip revision, flash size and PSRAM size it reports. ESP32-P4
    silicon comes in v1.x and v3.x revisions, and they need matching ESP-IDF
-   settings. If an example refuses to boot with a revision error, look for the
-   ESP32-P4 revision option in `idf.py menuconfig` and match it to the log.
+   settings. ESP-IDF v5.5.6 builds for **v3.x by default** (the hello_world
+   build on Dec 4 used `bootloader.rev3.ld`). If the log shows a v1.x chip, or
+   the board refuses to boot with a revision error, run `idf.py menuconfig`,
+   press `/`, search for "revision", select the option for revisions below 3.0,
+   save, and build again.
+
+   The test build already exists: `C:\esp-projects\hello_world`. In the IDF
+   PowerShell: `cd C:\esp-projects\hello_world`, then
+   `idf.py -p COMx flash monitor` (COMx = the port the board appears as in
+   Device Manager). Ctrl+] leaves the monitor.
 
 3. **Display and touch: Waveshare's LVGL example.** Check that touch lands where
    your finger is, colours are right, and there is no tearing or flicker.
