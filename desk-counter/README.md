@@ -151,8 +151,8 @@ pairing). None of that changes the firmware if the board only ever knows
 
 ## Roadmap
 
-- [ ] **Now (until Dec 18):** `docs/setup.md`
-- [ ] **Day 1 (board arrives):** `docs/day1-hardware.md`
+- [x] **Before the board (done Dec 4):** `docs/setup.md`
+- [ ] **Day 1 (board arrives Dec 21):** `docs/day1-hardware.md`
 - [x] **Week 1, server:** token refresh, `/stats`, device key, cache; tested
       against the dev store; deployed on Render (`docs/deploy.md`)
 - [ ] **Week 2, firmware:** Wi-Fi, SNTP, polling, LVGL dashboard
